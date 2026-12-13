@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Temple Dash</title>
+<meta name="claude:search" content="Temple Dash is a 3D endless runner game in the style of Temple Run. Run down a mossy jungle temple path, switch lanes, jump low barriers, slide under archways, dodge pillars and collect spinning gold coins. Low-poly look with torches and fog; has 90-degree path turns, magnet and shield power-ups, and supports keyboard and swipe controls.">
+<style>
+:root{--bg:#0b140e;--ink:#f3ead2;--gold:#ffc94a;--panel:rgba(12,20,14,.82)}
+@media (prefers-color-scheme:dark){:root{--bg:#0b140e;--ink:#f3ead2;--gold:#ffc94a;--panel:rgba(12,20,14,.82)}}
+:root[data-theme="dark"]{--bg:#0b140e;--ink:#f3ead2}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Georgia,"Times New Roman",serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+#hud{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 10px);padding:0 16px;display:flex;justify-content:space-between;pointer-events:none;text-shadow:0 2px 6px #000}
+#hud b{font-size:28px;color:var(--gold)}
+#hud small{display:block;font-size:13px;opacity:.9}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:var(--panel)}
+.ov.hide{display:none}
+.alt{background:linear-gradient(#cfe8c0,#7fae6a);box-shadow:0 4px 0 #3d6130;margin-left:8px}
+button:disabled{opacity:.45;cursor:not-allowed}
+#mm{z-index:5;background:rgba(8,14,10,.95);overflow:auto;justify-content:flex-start;padding-top:calc(env(safe-area-inset-top,0px) + 20px)}
+#mm h2,#st h2{margin:0 0 6px;color:var(--gold)}
+#gear{position:fixed;right:calc(env(safe-area-inset-right,0px) + 12px);bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:6;margin:0;padding:10px 12px;font-size:22px;line-height:1;border-radius:50%;box-shadow:none;background:rgba(12,20,14,.85);color:var(--ink);border:2px solid #8a6a2a}
+#st{z-index:7;background:rgba(8,14,10,.92)}
+#st button{display:block;min-width:240px;margin:8px auto}
+#mm input{font:20px Georgia,serif;padding:10px;width:140px;text-align:center;border-radius:8px;border:2px solid #8a6a2a;background:#f3ead2;color:#222;margin:6px 4px;user-select:text;-webkit-user-select:text}
+#mm input.bad{border-color:#e04a3a;background:#ffd9d2}
+#mm .it{margin:4px;padding:8px 12px;font-size:15px;box-shadow:none}
+#mm .mg{color:var(--gold)}
+.amt{display:flex;align-items:center;justify-content:center;gap:2px;font-size:26px}
+.amt b{color:var(--gold)}
+#sat{position:fixed;left:16px;top:calc(env(safe-area-inset-top,0px) + 100px);font-size:15px;text-shadow:0 2px 6px #000;pointer-events:none}
+#inv{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);display:none;justify-content:center;gap:6px;flex-wrap:wrap;padding:0 64px 0 8px}
+#inv button{margin:0;padding:8px 10px;font-size:14px;border-radius:8px;box-shadow:none}
+#cd{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font:bold clamp(110px,34vw,220px) Georgia,serif;color:var(--gold);opacity:.85;-webkit-text-stroke:3px #2a1a05;text-shadow:0 6px 24px #000;pointer-events:none;z-index:4}
+@keyframes pop{0%{transform:scale(1.7);opacity:0}30%{opacity:.9}100%{transform:scale(1);opacity:.85}}
+#pu{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 72px);text-align:center;font-size:18px;text-shadow:0 2px 6px #000;pointer-events:none}
+#tp{position:fixed;left:0;right:0;top:34%;text-align:center;font:bold clamp(22px,6vw,40px) Georgia,serif;color:var(--gold);text-shadow:0 3px 8px #000;display:none;pointer-events:none}
+h1{margin:0 0 8px;font-size:clamp(34px,8vw,56px);letter-spacing:2px;color:var(--gold);text-shadow:0 3px 0 #5a3a0a}
+p{margin:6px 0;max-width:420px;line-height:1.45;font-size:15px}
+button{margin-top:18px;padding:14px 38px;font:bold 20px Georgia,serif;color:#2a1a05;background:linear-gradient(#ffd96a,#e0a526);border:0;border-radius:10px;cursor:pointer;box-shadow:0 4px 0 #8a5d0e}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #8a5d0e}
+</style>
+</head>
+<body>
+<div id="hud"><div><b id="sc">0</b><small><span id="cn">0</span> coins · Bank <span id="bk">$0.00</span></small></div><div style="text-align:right">BEST<b id="bs" style="display:block">0</b></div></div>
+<div id="pu"></div><div id="tp"></div><div id="sat"></div><div id="inv"></div>
+<div id="ov" class="ov">
+<h1>Temple Dash</h1>
+<p>Run the ruined jungle path. Collect gold, dodge the stones.</p>
+<p><b>A / D</b> or ←/→ change lane · <b>W / Space / ↑</b> jump · <b>S / ↓</b> slide<br>Touch: swipe left, right, up or down.</p>
+<p>At a ◀ ▶ junction press Left or Right to turn, or you fall! 🧲 Magnet pulls coins for 8s · 🛡️ Shield absorbs one crash.</p>
+<p>💎 Collect treasure and add it up at checkpoints. Hitting a barrier or arch curses you with an idol to subtract. Bank your money, then spend it at the Outpost Shop. All math is untimed.</p>
+<button id="go">Start</button><button id="sh1" class="alt">Outpost Shop</button>
+</div>
+<div id="ov2" class="ov hide">
+<h1>Game Over</h1>
+<p>Score <b id="fs" style="color:var(--gold)">0</b> · Best <b id="fb" style="color:var(--gold)">0</b></p>
+<p id="nb" style="color:var(--gold)"></p>
+<button id="re">Restart</button><button id="sh2" class="alt">Outpost Shop</button>
+</div>
+<div id="cd"></div>
+<audio id="bgm" src="arcade-game-music.mp3" loop preload="auto"></audio>
+<button id="gear" aria-label="Settings">⚙️</button>
+<div id="st" class="ov hide"></div>
+<div id="mm" class="ov hide"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const LANES=[-2.2,0,2.2], FOG=0x0f1a12;
+let state='ready',speed=14,dist=0,coins=0,best=0,lane=1,px=0,py=0,vy=0,slideT=0,want=false,spawnD=0,t=0,last=performance.now();
+try{best=+localStorage.getItem('tdash_best')||0}catch(e){}
+$('bs').textContent=best;
+
+// ---------- three.js setup ----------
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+document.body.insertBefore(renderer.domElement,document.body.firstChild);
+const stage=new THREE.Scene();
+stage.background=new THREE.Color(FOG);
+stage.fog=new THREE.Fog(FOG,22,88);
+const scene=new THREE.Group();stage.add(scene);
+const cam=new THREE.PerspectiveCamera(65,1,0.1,150);
+cam.position.set(0,3.6,6.4);
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+
+stage.add(new THREE.AmbientLight(0x8a9a78,0.75));
+const sun=new THREE.DirectionalLight(0xffd0a0,0.8);sun.position.set(-4,9,5);stage.add(sun);
+const torch=new THREE.PointLight(0xff9a40,1.5,30);torch.position.set(0,3.2,2);stage.add(torch);
+
+const G={},MT={};
+const mat=(c,e)=>{const k=c+'_'+(e||0);return MT[k]||(MT[k]=new THREE.MeshLambertMaterial({color:c,emissive:e||0}))};
+const bg=(w,h,d)=>G[w+'_'+h+'_'+d]||(G[w+'_'+h+'_'+d]=new THREE.BoxGeometry(w,h,d));
+const box=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(bg(w,h,d),m);o.position.set(x||0,y||0,z||0);return o};
+const rnd=(a,b)=>a+Math.random()*(b-a);
+
+// ---------- environment tiles ----------
+const TL=10,TN=10,ALL=[],flames=[];let tiles=ALL,side=[],extras=[];
+const slabC=[0x6b7260,0x5f6a55,0x77786a,0x586652],mossC=[0x3f5f2a,0x35552a,0x4a6a30];
+const trunkG=new THREE.CylinderGeometry(0.3,0.45,3,6),coneG=new THREE.ConeGeometry(1.8,3.2,6),flameG=new THREE.SphereGeometry(0.28,8,6);
+for(let i=0;i<TN;i++){
+  const g=new THREE.Group();
+  LANES.forEach(x=>{
+    g.add(box(2.15,0.5,TL-0.2,mat(slabC[(Math.random()*4)|0]),x,-0.25,0));
+    if(Math.random()<.6)g.add(box(rnd(.6,1.4),0.06,rnd(.8,2.5),mat(mossC[(Math.random()*3)|0]),x+rnd(-.6,.6),0.03,rnd(-4,4)));
+  });
+  [-1,1].forEach(s=>{
+    g.add(box(0.5,0.7,TL,mat(0x4a4f42),s*3.8,0.1,0));
+    g.add(box(8,1,TL,mat(mossC[(Math.random()*3)|0]),s*8.2,-0.6,0));
+    const p=box(0.6,2.4,0.6,mat(0x5a5f50),s*4.3,1.2,-3);g.add(p);
+    const f=new THREE.Mesh(flameG,mat(0xff8a2a,0xff6a10));f.position.set(s*4.3,2.7,-3);g.add(f);flames.push(f);
+    for(let k=0;k<2;k++){
+      const tr=new THREE.Group(),tx=s*rnd(7,12),tz=rnd(-4.5,4.5);
+      const tk=new THREE.Mesh(trunkG,mat(0x4a3320));tk.position.y=1.5;
+      const c1=new THREE.Mesh(coneG,mat(0x24471f));c1.position.y=4;
+      const c2=new THREE.Mesh(coneG,mat(0x2f5a26));c2.position.y=5.6;c2.scale.set(.7,.7,.7);
+      tr.add(tk,c1,c2);tr.position.set(tx,0,tz);g.add(tr);
+    }
+  });
+  g.position.z=-i*TL+TL;scene.add(g);tiles.push(g);
+}
+
+// ---------- player ----------
+const player=new THREE.Group();
+const skin=mat(0xd9a066),shirt=mat(0xb5382b),pants=mat(0x3b2f2a);
+player.add(box(0.7,0.9,0.4,shirt,0,1.15,0));
+const head=new THREE.Mesh(new THREE.SphereGeometry(0.27,10,8),skin);head.position.y=1.82;player.add(head);
+player.add(box(0.58,0.16,0.5,mat(0x6b4a1e),0,2.02,0));
+function limb(x,y,w,h,m){const p=new THREE.Group();p.position.set(x,y,0);const l=box(w,h,w,m,0,-h/2,0);p.add(l);player.add(p);return p}
+const legL=limb(-0.18,0.72,0.26,0.72,pants),legR=limb(0.18,0.72,0.26,0.72,pants);
+const armL=limb(-0.5,1.55,0.2,0.7,skin),armR=limb(0.5,1.55,0.2,0.7,skin);
+const shMesh=new THREE.Mesh(new THREE.SphereGeometry(1.1,14,10),new THREE.MeshLambertMaterial({color:0x66e0ff,emissive:0x2288aa,transparent:true,opacity:0.28}));shMesh.position.y=1;shMesh.visible=false;player.add(shMesh);
+stage.add(player);
+
+// ---------- obstacles & coins ----------
+let obs=[],coinList=[],pw=[],junc=null,turn=null,nextJ=260,reason='',fall=false,magT=0,shield=false;
+const stone=mat(0x6e7364),stoneD=mat(0x4f5448),moss=mat(0x3f6a2a),wood=mat(0x5a3f22);
+const coinG=new THREE.CylinderGeometry(0.34,0.34,0.08,16);coinG.rotateX(Math.PI/2);
+const coinM=mat(0xffc830,0x6a4a00);
+function addObs(type,l,z){
+  const g=new THREE.Group(),x=LANES[l];
+  if(type==='low'){
+    g.add(box(1.9,0.75,0.8,stone,0,0.375,0));g.add(box(1.9,0.1,0.82,moss,0,0.78,0));
+    g.add(box(0.2,0.5,0.2,wood,-0.5,0.95,0.1));g.add(box(0.2,0.4,0.2,wood,0.45,0.9,-0.1));
+  }else if(type==='high'){
+    g.add(box(0.35,1.8,0.6,stone,-0.95,0.9,0));g.add(box(0.35,1.8,0.6,stone,0.95,0.9,0));
+    g.add(box(2.3,0.5,0.7,stoneD,0,1.55,0));g.add(box(2.3,0.1,0.72,moss,0,1.84,0));
+  }else{
+    const c=new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.8,4,8),stone);c.position.y=2;g.add(c);
+    g.add(box(1.8,0.35,1.8,stoneD,0,4,0));g.add(box(1.7,0.3,1.7,stoneD,0,0.15,0));
+  }
+  g.position.set(x,0,z);scene.add(g);obs.push({m:g,type,lane:l});
+}
+function addCoin(x,y,z){const m=new THREE.Mesh(coinG,coinM);m.position.set(x,y,z);scene.add(m);coinList.push(m)}
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function spawnRow(){
+  const z=-95,r=Math.random(),ls=shuffle([0,1,2]);
+  if(r<0.4){
+    const n=1+((Math.random()*3)|0);
+    ls.slice(0,n).forEach(l=>addObs('low',l,z));
+    const l=ls[0],sa=Math.min(40,speed+0.4*95/Math.max(speed,1));for(let i=0;i<7;i++){const tt=0.7*(i+1)/8;addCoin(LANES[l],0.9+14*tt-20*tt*tt,z+sa*(0.35-tt))}
+  }else if(r<0.65){
+    const n=1+((Math.random()*3)|0);
+    ls.slice(0,n).forEach(l=>addObs('high',l,z));
+    const l=ls[0];for(let i=0;i<5;i++)addCoin(LANES[l],0.8,z+3-i*1.5);
+  }else{
+    const n=1+((Math.random()*2)|0); // at most 2 pillars: a lane is always open
+    ls.slice(0,n).forEach(l=>addObs('pillar',l,z));
+    if(n===1&&Math.random()<.5)addObs(Math.random()<.5?'low':'high',ls[1],z);
+    const free=ls[2];for(let i=0;i<6;i++)addCoin(LANES[free],1,z+4-i*1.8);
+  }
+}
+function clearAll(){obs.forEach(o=>scene.remove(o.m));coinList.forEach(c=>scene.remove(c));pw.forEach(p=>scene.remove(p.m));tr.forEach(remT);obs=[];coinList=[];pw=[];tr=[]}
+const magG=new THREE.TorusGeometry(0.32,0.11,8,14,Math.PI),shG=new THREE.SphereGeometry(0.4,12,10);
+function addPW(type,l,z){
+  const g=new THREE.Group();
+  if(type==='mag'){g.add(new THREE.Mesh(magG,mat(0xd0302a,0x601010)));[-1,1].forEach(s=>g.add(box(0.22,0.2,0.22,mat(0xeeeeee,0x333333),s*0.32,-0.1,0)))}
+  else g.add(new THREE.Mesh(shG,new THREE.MeshLambertMaterial({color:0x66e0ff,emissive:0x2288aa,transparent:true,opacity:0.8})));
+  g.position.set(LANES[l],1.1,z);scene.add(g);pw.push({m:g,type});
+}
+function powerRoll(){if(Math.random()<0.22)addPW(Math.random()<0.5?'mag':'sh',(Math.random()*3)|0,-88)}
+// 90-degree junctions: arms extend left and/or right; the road ahead ends
+function makeJ(d){
+  const g=new THREE.Group();
+  [-1,1].forEach(s=>{
+    if(d.indexOf(s<0?'L':'R')<0){g.add(box(1.2,2.6,6.6,stoneD,s*3.9,1.3,0));return}
+    LANES.forEach(z=>g.add(box(100,0.5,2.15,mat(slabC[(Math.random()*4)|0]),s*53.3,-0.3,z)));
+    g.add(box(1.6,0.04,1.6,mat(0xffc830,0xaa7a00),s*6,0.02,0));
+  });
+  return g;
+}
+function placeJ(t){
+  const d=['L','R','LR'][(Math.random()*3)|0],g=makeJ(d),jz=t.position.z;
+  g.position.z=jz+1.7;scene.add(g);LANES.forEach(x=>g.add(box(2.15,0.5,6.6,mat(slabC[(Math.random()*4)|0]),x,-0.25,0)));
+  t.children.forEach(c=>{if(Math.abs(c.position.x)>3.4)c.visible=false});
+  obs=obs.filter(o=>{if(o.m.position.z<jz+6){scene.remove(o.m);return false}return true});
+  coinList=coinList.filter(c=>{if(c.position.z<jz+6){scene.remove(c);return false}return true});
+  pw=pw.filter(p=>{if(p.m.position.z<jz+6){scene.remove(p.m);return false}return true});
+  tr=tr.filter(q=>{if(q.m.position.z<jz+6){remT(q);return false}return true});
+  junc={g,t,d};
+}
+function resetWorld(){scene.rotation.set(0,0,0);scene.position.set(0,0,0);if(junc){scene.remove(junc.g);junc=null}extras.forEach(x=>scene.remove(x));extras=[];side=[];turn=null;tiles=ALL.slice();tiles.forEach((g,i)=>{g.rotation.y=0;g.position.set(0,0,-i*TL+TL);g.visible=true;g.children.forEach(c=>c.visible=true)})}
+// Smooth turn: the junction slides under the player while the world pivots, and the hidden road tiles are laid along the new arm so nothing is swapped out.
+function startTurn(dir,bad){
+  const c=junc.g.position.z,th=dir*Math.PI/2;
+  turn={dir,t:0,bad,c};
+  if(!bad)tiles.filter(g=>!g.visible).forEach((g,k)=>{g.children.forEach(o=>o.visible=true);g.visible=true;g.rotation.y=-th;g.position.set(dir*(8.3+10*k),0,c)});
+}
+function bakeTurn(){
+  const th=turn.dir*Math.PI/2,R=new THREE.Matrix4().makeRotationY(th),pos=scene.position.clone();
+  scene.children.slice().forEach(o=>{o.position.applyMatrix4(R).add(pos);o.rotation.y+=th});
+  scene.rotation.set(0,0,0);scene.position.set(0,0,0);
+  side=tiles.filter(x=>Math.abs(x.rotation.y)>0.1);
+  tiles=tiles.filter(x=>side.indexOf(x)<0);
+  tiles.forEach(x=>{x.position.x=0;x.rotation.y=0});
+  extras.push(junc.g);junc=null;turn=null;
+}
+
+// ---------- audio ----------
+let AC;
+function ac(){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function tone(f,d,t0,type,v){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),n=AC.currentTime+t0;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(0.001,n+d);o.connect(g);g.connect(AC.destination);o.start(n);o.stop(n+d)}
+const chime=()=>{tone(988,.12,0,'sine',.07);tone(1319,.22,.07,'sine',.07)};
+const crash=()=>{tone(110,.35,0,'sawtooth',.12);tone(70,.5,.05,'square',.08)};
+
+// ---------- game flow ----------
+// ---------- money math: wallet, inventory, treasure, idol, shop (all untimed, integer cents) ----------
+const LS=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
+const SV=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const fmt=c=>'$'+(Math.max(0,c)/100).toFixed(2);
+const parseC=s=>{s=String(s).trim().replace(/^\$/,'');if(/^\d+$/.test(s))return parseInt(s,10)*100;if(/^\d+\.\d{2}$/.test(s))return Math.round(parseFloat(s)*100);return null};
+let wallet=Math.max(0,LS('tdash_wallet',3000));
+const inv=Object.assign({rope:0,mag:0,shield:0,potion:0,compass:0,bonus:0},LS('tdash_inv',{}));
+let satchel=[],idol=0,invT=0,compassT=0,nextCP=200,tr=[];
+const saveW=()=>{wallet=Math.max(0,wallet);SV('tdash_wallet',wallet)};
+const saveInv=()=>{SV('tdash_inv',inv);renderInv()};
+function renderSat(){$('sat').textContent=satchel.length?'🎒 '+satchel.map(fmt).join('  '):''}
+function renderInv(){
+  const b=(k,l,n)=>`<button data-u='${k}' ${n?'':'disabled'}>${l} ×${n}</button>`;
+  $('inv').innerHTML=b('mag','🧲 Magnet',inv.mag+inv.bonus)+b('shield','🛡️ Stone Shield',inv.shield)+b('compass','⏳ Slow Down',inv.compass)+`<button disabled>🪢 Rope ×${inv.rope}</button><button disabled>🧪 Potion ×${inv.potion}</button>`;
+  $('inv').querySelectorAll('[data-u]').forEach(e=>e.onclick=()=>useItem(e.dataset.u));
+}
+function useItem(k){
+  if(state!=='play')return;
+  if(k==='mag'&&inv.bonus>0){inv.bonus--;magT=Math.max(magT,10)}
+  else if(k==='mag'&&inv.mag>0){inv.mag--;magT=Math.max(magT,12)}
+  
+  else if(k==='shield'&&inv.shield>0&&!shield){inv.shield--;shield=true}
+  else if(k==='compass'&&inv.compass>0&&speed>14.5){inv.compass--;speed=14}
+  else return;
+  saveInv();chime();
+}
+function useRope(){if(inv.rope>0){inv.rope--;saveInv();tone(520,.15,0,'triangle',.08);return true}return false}
+// treasure with price labels
+const treG=new THREE.OctahedronGeometry(0.38);
+function addTreasure(l,z){
+  const v=100+((Math.random()*901)|0);
+  const c=document.createElement('canvas');c.width=256;c.height=96;const x=c.getContext('2d');
+  x.fillStyle='rgba(20,30,20,.85)';x.fillRect(0,0,256,96);x.strokeStyle='#ffc94a';x.lineWidth=6;x.strokeRect(3,3,250,90);
+  x.fillStyle='#ffe28a';x.font='bold 54px Georgia';x.textAlign='center';x.textBaseline='middle';x.fillText(fmt(v),128,50);
+  const tex=new THREE.CanvasTexture(c),sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,fog:false}));
+  sp.scale.set(1.9,0.71,1);sp.position.y=0.95;
+  const g=new THREE.Group();g.add(new THREE.Mesh(treG,mat(0x2ee6a6,0x108a60)),sp);g.position.set(LANES[l],0.9,z);scene.add(g);tr.push({m:g,v,tex,sp});
+}
+function remT(q){scene.remove(q.m);q.tex.dispose();q.sp.material.dispose()}
+function treasureRoll(){if(satchel.length+tr.length<2&&Math.random()<(compassT>0?1:0.55))addTreasure((Math.random()*3)|0,-84)}
+// modal helpers
+function modal(h){const m=$('mm');m.innerHTML=h;m.classList.remove('hide');m.oninput=e=>{if(e.target.tagName!=='INPUT')return;let v=e.target.value.replace(/[^0-9.]/g,'');const i=v.indexOf('.');if(i>=0)v=v.slice(0,i+1)+v.slice(i+1).replace(/\./g,'');e.target.value=v};m.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){const b=$('mb');if(b)b.click()}}}
+function closeModal(){$('mm').classList.add('hide')}
+function info(title,body,btn,cb){modal(`<h2>${title}</h2><p>${body}</p><button id='mb'>${btn}</button>`);$('mb').onclick=cb}
+function ask(title,body,msg,cb){
+  modal(`<h2>${title}</h2><p>${body}</p><p class='mg'>${msg}</p><span class='amt'><b>$</b><input id='mi' inputmode='decimal' placeholder='0.00' autocomplete='off'></span><br><button id='mb'>Check</button>`);
+  const i=$('mi');i.focus();
+  $('mb').onclick=()=>{const v=i.value.trim();if(!/\d/.test(v)){$('mm').querySelector('.mg').textContent='Type an amount first.';return}cb(v)};
+}
+// stacking penalties: wrong decimal places = $1.00, wrong calculation = $2.00, both = $3.00
+const judge=(s,c)=>{s=String(s).trim().replace(/^\$/,'');const x=parseFloat(s);if(s===''||!/^\d*\.?\d*$/.test(s)||isNaN(x))return {fmt:false,val:false};return {fmt:/^\d+$/.test(s)||/^\d+\.\d{2}$/.test(s),val:Math.round(x*1000)===c*10}};
+function twoTry(title,body,msg,correct,done){
+  let pen=0,fp=false,cp=false;
+  const go=(m,second)=>ask(title,body,m,s=>{
+    const j=judge(s,correct);
+    if(!j.fmt){const n=fp?0:100;fp=true;pen+=n;go('Money is written in whole number or two decimal places ('+(n?'$1.00 penalty':'format penalty already applied')+', no try used). Penalties so far: '+fmt(pen)+'. Please rewrite your answer.',second);return}
+    if(j.val){done({first:!second,pen,ok:true});return}
+    if(!cp){cp=true;pen+=200}
+    if(second){done({first:false,pen,ok:false});return}
+    go('That calculation is not right ($2.00 penalty). Penalties so far: '+fmt(pen)+', taken afterwards. Same question, try again.',true);
+  });
+  go(msg,false);
+}
+function scaleFlow(next){
+  const a=satchel[0],b=satchel[1],total=a+b;
+  twoTry(`⚖️ Banker's Scale`,`${fmt(a)} + ${fmt(b)} = ?`,'Add up your treasure and type the exact sum.',total,r=>{
+    const net=Math.max(0,total-r.pen);wallet+=net;saveW();satchel=[];renderSat();
+    if(r.first){shield=true;info('Perfectly balanced!',`${fmt(net)} banked${r.pen?' ('+fmt(total)+' − '+fmt(Math.min(r.pen,total))+' penalties)':''}. Bank: ${fmt(wallet)}.<br>🛡️ Shield granted!`,'Continue',next)}
+    else info(r.ok?'Correct!':'Not quite',`${r.ok?'Right sum. ':'The correct sum was '+fmt(total)+'. '}${fmt(total)} − ${fmt(Math.min(r.pen,total))} penalties = ${fmt(net)} banked. Bank: ${fmt(wallet)}.`,'Continue',next);
+  });
+}
+function idolFlow(next){
+  const val=idol,r0=Math.max(0,wallet-val);
+  twoTry('☠️ Cursed Idol',`${fmt(wallet)} − ${fmt(val)} = ?<br><small>The balance never drops below $0.00.</small>`,'Subtract the idol from your bank and type the exact balance.',r0,r=>{
+    const f=Math.max(0,r0-r.pen);wallet=f;saveW();idol=0;if(r.first)invT=4;
+    info(r.first?'The idol shatters!':(r.ok?'Correct!':'The curse settles'),`${r.first||r.ok?'':'The correct balance was '+fmt(r0)+'. '}${r.pen?fmt(r0)+' − '+fmt(Math.min(r.pen,r0))+' penalties = ':''}Balance: ${fmt(f)}.${r.first?'<br>⚡ Invincibility Dash!':''}`,'Continue',next);
+  });
+}
+function countdown(cb){
+  const el=$('cd');let n=3;
+  const step=()=>{
+    if(n===0){el.style.display='none';cb();return}
+    el.textContent=n;el.style.display='flex';el.style.animation='none';void el.offsetWidth;el.style.animation='pop .8s ease-out';
+    n--;setTimeout(step,800);
+  };
+  step();
+}
+function checkpoint(){
+  state='math';
+  const fin=()=>{closeModal();nextCP=dist+260+Math.random()*140;countdown(()=>{state='play'})};
+  const doIdol=()=>idol?idolFlow(fin):fin();
+  satchel.length>=2?scaleFlow(doIdol):doIdol();
+}
+// outpost shop
+const SHOP=[['rope','Sturdy Rope',1250,'Saves one missed or wrong turn (auto)'],['mag','Treasure Magnet',1875,'12s coin pull (tap or key 1)'],['shield','Stone Shield',2440,'Blocks one hit (tap or key 3)'],['potion','Head Start Potion',3185,'Next run: 6s dash + head start (auto)'],['compass','Slow-Down Hourglass',5990,'Drops your speed back to the starting speed, then it ramps up as normal (tap or key 4)']];
+const ICON={rope:'🪢',mag:'🧲',shield:'🛡️',potion:'🧪',compass:'⏳'},nm=k=>ICON[k]+' '+SHOP.find(s=>s[0]===k)[1],price=k=>SHOP.find(s=>s[0]===k)[2];
+function openShop(){
+  const prev=state;state='shop';let cart=[],tries=0,pen=0,psig='',fp=false,cp=false,vals={a:'',b:''},flags={};
+  const sum=()=>cart.reduce((a,k)=>a+price(k),0);
+  const leave=()=>{closeModal();state=prev};
+  const buy=bonus=>{
+    const cost=sum(),rem=wallet-cost,lines=cart.map(k=>nm(k)+' '+fmt(price(k))).join('<br>');
+    const fee=Math.min(pen,rem);wallet=rem-fee;pen=0;psig='';fp=false;cp=false;cart.forEach(k=>inv[k]++);if(bonus)inv.bonus++;saveW();saveInv();
+    modal(`<h2>🧾 Receipt</h2><p>${lines}</p><p>A) Total Cart Cost: <b>${fmt(cost)}</b><br>B) Remaining Wallet: <b>${fmt(rem)}</b>${fee?'<br>− '+fmt(fee)+' penalties → Bank: <b>'+fmt(wallet)+'</b>':''}</p><p class='mg'>${bonus?'Purchase complete! Free 10-second Magnet bonus added. 🧲':'Purchase complete (no bonus after a retry; wrong lines were auto-filled).'}</p><button id='mb'>Shop Again</button><button class='alt' id='ml'>Done</button>`);
+    $('mb').onclick=()=>{cart=[];tries=0;vals={a:'',b:''};flags={};draw()};$('ml').onclick=leave;
+  };
+  const draw=note=>{
+    const cost=sum();
+    modal(`<h2>🏕️ Outpost Shop</h2><p>Bank: <b>${fmt(wallet)}</b> · Cart ${cart.length}/2</p><div>${SHOP.map(s=>`<button class='it' data-a='${s[0]}' ${cart.length>=2||cost+s[2]>wallet?'disabled':''}><span style='font-size:28px'>${ICON[s[0]]}</span><br>${s[1]} ${fmt(s[2])}<br><small>${s[3]} · own ${inv[s[0]]}</small></button>`).join('')}</div><p>${cart.length?cart.map(k=>nm(k)+' '+fmt(price(k))).join(' + '):'Tap items to add 1–2 to your cart.'}</p>${cart.length?`<p>Receipt<br>A) Total Cart Cost $<input id='ra' class='${flags.a?'bad':''}' value='${vals.a}' inputmode='decimal'><br>B) Remaining Wallet $<input id='rb' class='${flags.b?'bad':''}' value='${vals.b}' inputmode='decimal'></p><p class='mg'>${note||'Add up the cart, then subtract it from your bank.'}</p><button id='mb'>Check Receipt</button><button class='alt' id='mc'>Clear Cart</button>`:`<p class='mg'>${note||''}</p>`}<br><button class='alt' id='ml'>Leave Shop</button>`);
+    $('mm').querySelectorAll('[data-a]').forEach(e=>e.onclick=()=>{cart.push(e.dataset.a);tries=0;vals={a:'',b:''};flags={};draw()});
+    $('ml').onclick=leave;
+    if(cart.length){
+      $('mc').onclick=()=>{cart=[];tries=0;vals={a:'',b:''};flags={};draw()};
+      $('mb').onclick=()=>{
+        const c=sum(),rem=wallet-c,a=judge($('ra').value,c),b=judge($('rb').value,rem);
+        vals={a:$('ra').value,b:$('rb').value};if($('ra').value.trim()===''||$('rb').value.trim()===''){flags={a:$('ra').value.trim()==='',b:$('rb').value.trim()===''};return draw('Type an amount in both lines.')}const sig=cart.join();if(sig!==psig){psig=sig;pen=0;fp=false;cp=false}if(!a.fmt||!b.fmt){if(!fp){fp=true;pen+=100}flags={a:!a.fmt,b:!b.fmt};return draw('Money is written in whole number or two decimal places ($1.00 penalty, no try used). Penalties so far: '+fmt(pen)+'. Please rewrite the flagged line.')}tries++;flags={a:!a.val,b:!b.val};const fb=false,cb=!a.val||!b.val;if(cb&&!cp){cp=true;pen+=200}
+        if(!flags.a&&!flags.b)return buy(tries===1);
+        if(tries>=2)return buy(false);
+        draw(`Line ${flags.a&&flags.b?'A and B are':flags.a?'A (Total Cart Cost) is':'B (Remaining Wallet) is'} not right. ${fb?'Money is written in whole number or two decimal places ($1.00). ':''}${cb?'The calculation is off ($2.00). ':''}Penalties so far: ${fmt(pen)}, taken afterwards if your bank can cover it. Try once more.`);
+      };
+    }
+  };
+  draw();
+}
+$('sh1').onclick=$('sh2').onclick=openShop;
+// ---------- background music & settings (pause) ----------
+const bgm=$('bgm');let musicOn=LS('tdash_music',true);bgm.volume=0.5;
+function applyMusic(){if(musicOn){const p=bgm.play();if(p&&p.catch)p.catch(()=>{})}else bgm.pause()}
+['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{if(musicOn&&bgm.paused)applyMusic()},{once:true}));
+let stPrev='ready';
+function openSettings(){
+  if(state==='math'||state==='shop'||state==='pause')return;
+  stPrev=state;if(state==='play')state='pause';
+  const st=$('st');
+  st.innerHTML=`<h2>⚙️ Settings</h2><button id='sm'></button><button id='sr'>🔄 Restart game</button><button id='sc2' class='alt'>▶️ Continue</button>`;
+  const lab=()=>{$('sm').textContent='🎵 Music: '+(musicOn?'ON':'OFF')};lab();
+  $('sm').onclick=()=>{musicOn=!musicOn;SV('tdash_music',musicOn);applyMusic();lab()};
+  $('sr').onclick=()=>{st.classList.add('hide');start()};
+  $('sc2').onclick=()=>{st.classList.add('hide');if(stPrev==='play'){state='math';countdown(()=>{state='play'})}else state=stPrev};
+  st.classList.remove('hide');
+}
+$('gear').onclick=openSettings;
+renderInv();
+const score=()=>Math.floor(dist/2)+coins*10;
+function start(){
+  clearAll();resetWorld();state='play';speed=14;dist=0;coins=0;lane=1;px=0;py=0;vy=0;slideT=0;want=false;spawnD=10;nextJ=260;magT=0;shield=false;fall=false;reason='';satchel=[];idol=0;invT=0;compassT=0;nextCP=200;if(inv.potion>0){inv.potion--;invT=6;dist=300}saveInv();renderSat();$('inv').style.display='flex';applyMusic();
+  player.rotation.set(0,0,0);player.scale.set(1,1,1);
+  $('ov').classList.add('hide');$('ov2').classList.add('hide');ac();
+}
+function over(){
+  state='over';crash();$('inv').style.display='none';
+  const s=score();let nb=s>best;
+  if(nb){best=s;try{localStorage.setItem('tdash_best',best)}catch(e){}}
+  $('fs').textContent=s;$('fb').textContent=best;$('bs').textContent=best;
+  $('nb').textContent=(reason?reason+' ':'')+(nb?'New high score!':'');reason='';
+  setTimeout(()=>{if(state==='over')$('ov2').classList.remove('hide')},600);
+}
+$('go').onclick=start;$('re').onclick=start;
+
+// ---------- input ----------
+function act(a){
+  if(state!=='play'||turn)return;
+  if((a==='L'||a==='R')&&junc){const z=junc.g.position.z;if(z>-14&&z<=3.8){let bad=junc.d.indexOf(a)<0,dir=a==='L'?-1:1;if(bad&&useRope()){bad=false;dir=-dir}startTurn(dir,bad);lane=1;return}}
+  if(a==='L')lane=Math.max(0,lane-1);
+  else if(a==='R')lane=Math.min(2,lane+1);
+  else if(a==='U'&&py===0){vy=14;slideT=0}
+  else if(a==='D'){if(py===0)slideT=0.7;else{vy=-30;want=true}}
+}
+addEventListener('keydown',e=>{
+  const k=e.code;
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(k))e.preventDefault();
+  if((k==='Escape'||k==='KeyP')&&e.target.tagName!=='INPUT'){if(!$('st').classList.contains('hide'))$('sc2').click();else openSettings();return}
+  if(state==='math'||state==='shop'||state==='pause')return;
+  if(state!=='play'){if((k==='Space'||k==='Enter')&&!e.repeat&&e.target.tagName!=='BUTTON')start();return}
+  const iu={Digit1:'mag',Digit2:'mag',Digit3:'shield',Digit4:'compass'}[k];if(iu){useItem(iu);return}
+  if(k==='ArrowLeft'||k==='KeyA')act('L');
+  else if(k==='ArrowRight'||k==='KeyD')act('R');
+  else if(k==='ArrowUp'||k==='KeyW'||k==='Space')act('U');
+  else if(k==='ArrowDown'||k==='KeyS')act('D');
+});
+let tx0=0,ty0=0;
+addEventListener('touchstart',e=>{tx0=e.touches[0].clientX;ty0=e.touches[0].clientY},{passive:true});
+addEventListener('touchend',e=>{
+  const c=e.changedTouches[0],dx=c.clientX-tx0,dy=c.clientY-ty0;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;
+  if(Math.abs(dx)>Math.abs(dy))act(dx<0?'L':'R');else act(dy<0?'U':'D');
+},{passive:true});
+
+// ---------- main loop ----------
+function hit(){
+  for(const o of obs){
+    const z=o.m.position.z,half=o.type==='pillar'?0.7:o.type==='low'?0.5:0.4;
+    if(Math.abs(z)>half+0.3)continue;
+    if(Math.abs(px-o.m.position.x)>(o.type==='pillar'?0.85:0.8))continue;
+    if(o.type==='low'&&py<0.7)return o;
+    if(o.type==='high'&&slideT<=0)return o;
+    if(o.type==='pillar')return o;
+  }
+  return null;
+}
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min((now-last)/1000,0.05);last=now;t+=dt;
+  const playing=state==='play';
+  const sp=playing?(turn?0:speed*(invT>2?1.25:1)):(state==='ready'?5:0);
+  if(playing){
+    speed=Math.min(40,speed+0.4*dt);dist+=speed*dt;
+    px+=(LANES[lane]-px)*Math.min(1,dt*14);
+    if(py>0||vy>0){vy-=40*dt;py+=vy*dt;if(py<=0){py=0;vy=0;if(want){slideT=0.7;want=false}}}
+    if(slideT>0)slideT-=dt;
+    if(!junc&&!turn){spawnD-=speed*dt;if(spawnD<=0){spawnRow();powerRoll();treasureRoll();spawnD=14+Math.random()*8}
+      if(dist>=nextCP){if(satchel.length>=2||idol)checkpoint();else nextCP=dist+60}}
+  }
+  const mv=sp*dt;
+  tiles.forEach(g=>{g.position.z+=mv});
+  side.forEach(s=>{s.position.z+=mv});extras.forEach(x=>{x.position.z+=mv});
+  tiles.slice().forEach(g=>{if(g.position.z>TL*1.5){let m=0;tiles.forEach(h=>{if(h!==g)m=Math.min(m,h.position.z)});g.position.z=m-TL;if(playing&&!junc&&!turn&&dist>=nextJ)placeJ(g)}});
+  for(let i=side.length-1;i>=0;i--){const s=side[i];if(s.position.z>25){side.splice(i,1);s.rotation.y=0;s.position.x=0;let m=0;tiles.forEach(h=>{m=Math.min(m,h.position.z)});s.position.z=m-TL;s.visible=true;tiles.push(s)}}
+  extras=extras.filter(x=>{if(x.position.z>80){scene.remove(x);return false}return true});
+  if(junc&&!turn)junc.g.position.z=junc.t.position.z+1.7;
+  for(let i=obs.length-1;i>=0;i--){const o=obs[i];o.m.position.z+=mv;if(o.m.position.z>8){scene.remove(o.m);obs.splice(i,1)}}
+  const cy=py+(slideT>0?0.45:0.9);
+  for(let i=coinList.length-1;i>=0;i--){
+    const c=coinList[i];c.position.z+=mv;c.rotation.y+=dt*5;
+    if(playing&&magT>0){const dx=px-c.position.x,dy=cy-c.position.y,dz=-c.position.z,d=Math.hypot(dx,dy,dz);if(d<12&&d>0.01){const k=Math.min(1,34*dt/d);c.position.x+=dx*k;c.position.y+=dy*k;c.position.z+=dz*k}}
+    if(playing&&Math.abs(c.position.z)<0.9&&Math.abs(c.position.x-px)<0.9&&Math.abs(c.position.y-cy)<1){
+      scene.remove(c);coinList.splice(i,1);coins++;chime();continue;
+    }
+    if(c.position.z>8){scene.remove(c);coinList.splice(i,1)}
+  }
+  for(let i=pw.length-1;i>=0;i--){
+    const p=pw[i];p.m.position.z+=mv;p.m.rotation.y+=dt*3;
+    if(playing&&Math.abs(p.m.position.z)<1&&Math.abs(p.m.position.x-px)<1&&Math.abs(p.m.position.y-cy)<1.2){
+      if(p.type==='mag')magT=8;else shield=true;
+      scene.remove(p.m);pw.splice(i,1);chime();continue;
+    }
+    if(p.m.position.z>8){scene.remove(p.m);pw.splice(i,1)}
+  }
+  if(playing){magT=Math.max(0,magT-dt);invT=Math.max(0,invT-dt);compassT=Math.max(0,compassT-dt)}
+  player.visible=invT<=0||Math.floor(t*16)%2===0;
+  for(let i=tr.length-1;i>=0;i--){
+    const q=tr[i];q.m.position.z+=mv;q.m.rotation.y+=dt*2;
+    if(playing&&satchel.length<2&&Math.abs(q.m.position.z)<1&&Math.abs(q.m.position.x-px)<1&&Math.abs(q.m.position.y-cy)<1.3){satchel.push(q.v);remT(q);tr.splice(i,1);chime();renderSat();continue}
+    if(q.m.position.z>8){remT(q);tr.splice(i,1)}
+  }
+  shMesh.visible=shield;
+  // junction logic
+  if(junc&&!turn&&playing){
+    const jz=junc.g.position.z-1.7;tiles.forEach(g=>{g.visible=g.position.z>jz+1});
+    if(jz+1.7>3.8){if(useRope())startTurn(junc.d.indexOf('L')>=0?-1:1,false);else{reason='You missed the turn and fell off!';fall=true;over()}}
+  }
+  if(turn){
+    turn.t+=dt/0.6;const p=Math.min(1,turn.t),e=p*p*(3-2*p),th=turn.dir*e*Math.PI/2;scene.rotation.y=th;scene.position.set(-e*turn.c*Math.sin(th),0,-e*turn.c*Math.cos(th));
+    if(p>=1){
+      if(turn.bad){junc.t.visible=false;junc.g.visible=false;turn=null;reason='Wrong way, you fell off the path!';fall=true;over()}
+      else{bakeTurn();spawnD=12;nextJ=dist+350+Math.random()*250}
+    }
+  }
+  // player pose
+  player.position.set(px,py,0);
+  if(state!=='over'){
+    const s=Math.sin(t*(8+speed*0.5));
+    const air=py>0;
+    legL.rotation.x=air?-0.6:s*0.9;legR.rotation.x=air?0.5:-s*0.9;
+    armL.rotation.x=air?-2.4:-s*0.9;armR.rotation.x=air?-2.4:s*0.9;
+    const sl=slideT>0;
+    player.scale.y=sl?0.7:1;player.rotation.x=sl?-0.9:0;
+  }else{
+    player.rotation.x=Math.min(1.4,player.rotation.x+dt*4);if(fall)py-=dt*16;
+  }
+  if(playing&&!turn&&invT<=0){const o=hit();if(o){
+    if(shield){shield=false;scene.remove(o.m);obs.splice(obs.indexOf(o),1);tone(300,.25,0,'triangle',.1)}
+    else if(o.type!=='pillar'&&!idol){{let c;do{c=500+((Math.random()*1001)|0)}while(c%100===0);idol=c}scene.remove(o.m);obs.splice(obs.indexOf(o),1);invT=1.2;nextCP=Math.min(nextCP,dist+70);tone(160,.3,0,'sawtooth',.1)}
+    else over()}}
+  // camera & lights
+  cam.position.x+=(px*0.55-cam.position.x)*Math.min(1,dt*6);
+  cam.position.y=3.6+Math.min(py,2)*0.25;
+  cam.lookAt(px*0.35,1.2,-8);
+  const fov=65+(speed-14)*0.25;if(Math.abs(cam.fov-fov)>0.1){cam.fov=fov;cam.updateProjectionMatrix()}
+  torch.position.x=px;torch.intensity=1.4+Math.sin(t*20)*0.12;
+  flames.forEach((f,i)=>{const s=1+Math.sin(t*14+i*1.7)*0.18;f.scale.set(s,s*1.2,s)});
+  $('sc').textContent=score();$('cn').textContent=coins;
+  $('pu').textContent=playing?((magT>0?'🧲 '+Math.ceil(magT)+'s   ':'')+(shield?'🛡️ Shield':'')):'';
+  if(playing)$('pu').textContent+=(idol?'  ☠️ Cursed':'')+(invT>2?'  ⚡':'')+(compassT>0?'  🧭':'');
+  $('bk').textContent=fmt(wallet);
+  $('gear').style.visibility=(state==='math'||state==='shop')?'hidden':'visible';
+  const tp=$('tp');
+  if(playing&&junc&&!turn&&junc.g.position.z>-45){const z=junc.g.position.z;tp.textContent=(junc.d==='L'?'◀ TURN LEFT':junc.d==='R'?'TURN RIGHT ▶':'◀ TURN LEFT OR RIGHT ▶')+(z>-14?' NOW!':'');tp.style.display='block'}else tp.style.display='none';
+  renderer.render(stage,cam);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
