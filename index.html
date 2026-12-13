@@ -34,6 +34,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .cols{display:flex;gap:28px;justify-content:center;margin:8px 0}
 .cols div{min-width:100px;text-align:center}
 .cols span{font-size:30px;color:var(--gold)}
+.cols2{display:flex;gap:12px;width:100%;max-width:600px;text-align:left;margin:8px 0}
+.cols2>div{flex:1;min-width:0;font-size:14px}
+.rq{margin:6px 0;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.07);line-height:1.35;word-break:break-word}
+.rq small{opacity:.85}
 #sat{position:fixed;left:16px;top:calc(env(safe-area-inset-top,0px) + 100px);font-size:15px;text-shadow:0 2px 6px #000;pointer-events:none}
 #inv{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);display:none;justify-content:center;gap:6px;flex-wrap:wrap;padding:0 64px 0 8px}
 #inv button{margin:0;padding:8px 10px;font-size:14px;border-radius:8px;box-shadow:none}
@@ -241,7 +245,7 @@ const parseC=s=>{s=String(s).trim().replace(/^\$/,'');if(/^\d+$/.test(s))return 
 let wallet=Math.max(0,LS('tdash_wallet',3000));
 const inv=Object.assign({rope:0,mag:0,shield:0,potion:0,compass:0,bonus:0},LS('tdash_inv',{}));
 let satchel=[],idol=0,invT=0,compassT=0,nextCP=200,tr=[];
-let runC=0,runW=0,rewardGiven=false,qsHtml='';
+let runC=0,runW=0,rewardGiven=false,qsHtml='',qlog=[];
 const saveW=()=>{wallet=Math.max(0,wallet);SV('tdash_wallet',wallet)};
 const saveInv=()=>{SV('tdash_inv',inv);renderInv()};
 function renderSat(){$('sat').textContent=satchel.length?'🎒 '+satchel.map(fmt).join('  '):''}
@@ -290,7 +294,7 @@ function twoTry(title,body,msg,correct,done){
   const go=(m,second)=>ask(title,body,m,s=>{
     const j=judge(s,correct);
     if(!j.fmt){const n=fp?0:100;fp=true;pen+=n;go('Money is written in whole number or two decimal places ('+(n?'$1.00 penalty':'format penalty already applied')+', no try used). Penalties so far: '+fmt(pen)+'. Please rewrite your answer.',second);return}
-    if(j.val){runC++;done({first:!second,pen,ok:true});return}runW++;
+    qlog.push({q:body.split('<br>')[0].replace(' = ?',''),a:String(s).trim(),c:fmt(correct),ok:j.val});if(j.val){runC++;done({first:!second,pen,ok:true});return}runW++;
     pen+=100;
     if(second){done({first:false,pen,ok:false});return}
     go('That calculation is not right ($1.00 penalty, and another $1.00 if the retry is also wrong). Penalties so far: '+fmt(pen)+', taken afterwards. Same question, try again.',true);
@@ -376,6 +380,23 @@ function openSettings(){
   st.classList.remove('hide');
 }
 $('gear').onclick=openSettings;
+function reveal(){$('qs').innerHTML=endStats();$('ov2').classList.remove('hide')}
+// 30-second answer review shown before the gift is handed out
+function showReview(){
+  if(rewardGiven||showReview.on)return;
+  if(!qlog.length){reveal();return}
+  showReview.on=true;
+  const okL=qlog.filter(x=>x.ok),bad=qlog.filter(x=>!x.ok);
+  const row=x=>`<div class='rq'>${x.q} = <b>${x.c}</b><br><small>You wrote $${x.a}</small></div>`;
+  const rowW=x=>`<div class='rq'>${x.q} = <b>${x.c}</b><br><small>You wrote <s>$${x.a}</s></small></div>`;
+  let left=30;
+  modal(`<h2>📝 Your answers</h2><div class='cols2'><div><b>✅ Correct (${okL.length})</b>${okL.map(row).join('')||'<p>None</p>'}</div><div><b>❌ Wrong (${bad.length})</b>${bad.map(rowW).join('')||'<p>None</p>'}</div></div><p class='mg'>🎁 Your gift arrives in <b id='rvt'>${left}</b>s</p>`);
+  const iv=setInterval(()=>{
+    if(state!=='over'){clearInterval(iv);closeModal();return}
+    left--;const e=$('rvt');if(e)e.textContent=left;
+    if(left<=0){clearInterval(iv);closeModal();reveal()}
+  },1000);
+}
 function toast(m){const e=$('toast');e.textContent=m;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>{e.style.display='none'},3000)}
 // end-of-run summary and one random reward item
 function endStats(){
@@ -389,7 +410,7 @@ function endStats(){
 renderInv();
 const score=()=>Math.floor(dist/2)+coins*10;
 function start(){
-  clearAll();resetWorld();state='play';speed=14;dist=0;coins=0;lane=1;px=0;py=0;vy=0;slideT=0;want=false;spawnD=10;nextJ=260;magT=0;shield=false;fall=false;reason='';satchel=[];idol=0;invT=0;compassT=0;nextCP=200;runC=0;runW=0;rewardGiven=false;if(inv.potion>0){inv.potion--;invT=2;dist=best>0?Math.round(best/2):300;nextCP=dist+200;nextJ=dist+260;toast('🧪 Head Start! Beginning at '+score()+' points')}saveInv();renderSat();$('inv').style.display='flex';applyMusic();
+  clearAll();resetWorld();state='play';speed=14;dist=0;coins=0;lane=1;px=0;py=0;vy=0;slideT=0;want=false;spawnD=10;nextJ=260;magT=0;shield=false;fall=false;reason='';satchel=[];idol=0;invT=0;compassT=0;nextCP=200;runC=0;runW=0;rewardGiven=false;qlog=[];showReview.on=false;if(inv.potion>0){inv.potion--;invT=2;dist=best>0?Math.round(best/2):300;nextCP=dist+200;nextJ=dist+260;toast('🧪 Head Start! Beginning at '+score()+' points')}saveInv();renderSat();$('inv').style.display='flex';applyMusic();
   player.rotation.set(0,0,0);player.scale.set(1,1,1);
   $('ov').classList.add('hide');$('ov2').classList.add('hide');ac();
 }
@@ -398,8 +419,8 @@ function over(){
   const s=score();let nb=s>best;
   if(nb){best=s;try{localStorage.setItem('tdash_best',best)}catch(e){}}
   $('fs').textContent=s;$('fb').textContent=best;$('bs').textContent=best;
-  $('nb').textContent=(reason?reason+' ':'')+(nb?'New high score!':'');reason='';$('qs').innerHTML=endStats();
-  setTimeout(()=>{if(state==='over')$('ov2').classList.remove('hide')},600);
+  $('nb').textContent=(reason?reason+' ':'')+(nb?'New high score!':'');reason='';
+  setTimeout(()=>{if(state==='over')showReview()},600);
 }
 $('go').onclick=start;$('re').onclick=start;
 
