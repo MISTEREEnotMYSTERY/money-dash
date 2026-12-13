@@ -390,7 +390,8 @@ function showReview(){
   const row=x=>`<div class='rq'>${x.q} = <b>${x.c}</b><br><small>You wrote $${x.a}</small></div>`;
   const rowW=x=>`<div class='rq'>${x.q} = <b>${x.c}</b><br><small>You wrote <s>$${x.a}</s></small></div>`;
   let left=30;
-  modal(`<h2>📝 Your answers</h2><div class='cols2'><div><b>✅ Correct (${okL.length})</b>${okL.map(row).join('')||'<p>None</p>'}</div><div><b>❌ Wrong (${bad.length})</b>${bad.map(rowW).join('')||'<p>None</p>'}</div></div><p class='mg'>🎁 Your gift arrives in <b id='rvt'>${left}</b>s</p>`);
+  modal(`<h2>📝 Your answers</h2><div class='cols2'><div><b>✅ Correct (${okL.length})</b>${okL.map(row).join('')||'<p>None</p>'}</div><div><b>❌ Wrong (${bad.length})</b>${bad.map(rowW).join('')||'<p>None</p>'}</div></div>${bad.length?`<p class='mg'>🎁 Your gift arrives in <b id='rvt'>${left}</b>s</p>`:`<p class='mg'>🎉 All correct, no waiting!</p><button id='mb'>🎁 Collect gift</button>`}`);
+  if(!bad.length){$('mb').onclick=()=>{closeModal();if(state==='over')reveal()};return}
   const iv=setInterval(()=>{
     if(state!=='over'){clearInterval(iv);closeModal();return}
     left--;const e=$('rvt');if(e)e.textContent=left;
@@ -410,7 +411,7 @@ function endStats(){
 renderInv();
 const score=()=>Math.floor(dist/2)+coins*10;
 function start(){
-  clearAll();resetWorld();state='play';speed=14;dist=0;coins=0;lane=1;px=0;py=0;vy=0;slideT=0;want=false;spawnD=10;nextJ=260;magT=0;shield=false;fall=false;reason='';satchel=[];idol=0;invT=0;compassT=0;nextCP=200;runC=0;runW=0;rewardGiven=false;qlog=[];showReview.on=false;if(inv.potion>0){inv.potion--;invT=2;dist=best>0?Math.round(best/2):300;nextCP=dist+200;nextJ=dist+260;toast('🧪 Head Start! Beginning at '+score()+' points')}saveInv();renderSat();$('inv').style.display='flex';applyMusic();
+  closeModal();clearAll();resetWorld();state='play';speed=14;dist=0;coins=0;lane=1;px=0;py=0;vy=0;slideT=0;want=false;spawnD=10;nextJ=260;magT=0;shield=false;fall=false;reason='';satchel=[];idol=0;invT=0;compassT=0;nextCP=200;runC=0;runW=0;rewardGiven=false;qlog=[];showReview.on=false;if(inv.potion>0){inv.potion--;invT=2;dist=best>0?Math.round(best/2):300;nextCP=dist+200;nextJ=dist+260;toast('🧪 Head Start! Beginning at '+score()+' points')}saveInv();renderSat();$('inv').style.display='flex';applyMusic();
   player.rotation.set(0,0,0);player.scale.set(1,1,1);
   $('ov').classList.add('hide');$('ov2').classList.add('hide');ac();
 }
