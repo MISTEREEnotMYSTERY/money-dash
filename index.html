@@ -245,7 +245,9 @@ const parseC=s=>{s=String(s).trim().replace(/^\$/,'');if(/^\d+$/.test(s))return 
 let wallet=Math.max(0,LS('tdash_wallet',3000));
 const inv=Object.assign({rope:0,mag:0,shield:0,potion:0,compass:0,bonus:0},LS('tdash_inv',{}));
 let satchel=[],idol=0,invT=0,compassT=0,nextCP=200,tr=[];
-let runC=0,runW=0,rewardGiven=false,qsHtml='',qlog=[];
+let runC=0,runW=0,rewardGiven=false,qsHtml='',qlog=[],pend={c:0,w:0,log:[]};
+// shop receipt answers are held here and counted in the next run's accuracy and answer list
+function logShop(q,ans,cor,ok){pend.log.push({q,a:String(ans).trim(),c:fmt(cor),ok});if(ok)pend.c++;else pend.w++}
 const saveW=()=>{wallet=Math.max(0,wallet);SV('tdash_wallet',wallet)};
 const saveInv=()=>{SV('tdash_inv',inv);renderInv()};
 function renderSat(){$('sat').textContent=satchel.length?'🎒 '+satchel.map(fmt).join('  '):''}
@@ -353,7 +355,7 @@ function openShop(){
       $('mc').onclick=()=>{cart=[];tries=0;vals={a:'',b:''};flags={};draw()};
       $('mb').onclick=()=>{
         const c=sum(),rem=wallet-c,a=judge($('ra').value,c),b=judge($('rb').value,rem);
-        vals={a:$('ra').value,b:$('rb').value};if($('ra').value.trim()===''||$('rb').value.trim()===''){flags={a:$('ra').value.trim()==='',b:$('rb').value.trim()===''};return draw('Type an amount in both lines.')}const sig=cart.join();if(sig!==psig){psig=sig;pen=0;fp=false;cp=false}if(!a.fmt||!b.fmt){if(!fp){fp=true;pen+=100}flags={a:!a.fmt,b:!b.fmt};return draw('Money is written in whole number or two decimal places ($1.00 penalty, no try used). Penalties so far: '+fmt(pen)+'. Please rewrite the flagged line.')}tries++;flags={a:!a.val,b:!b.val};const fb=false,cb=!a.val||!b.val;if(cb)pen+=100;
+        vals={a:$('ra').value,b:$('rb').value};if($('ra').value.trim()===''||$('rb').value.trim()===''){flags={a:$('ra').value.trim()==='',b:$('rb').value.trim()===''};return draw('Type an amount in both lines.')}const sig=cart.join();if(sig!==psig){psig=sig;pen=0;fp=false;cp=false}if(!a.fmt||!b.fmt){if(!fp){fp=true;pen+=100}flags={a:!a.fmt,b:!b.fmt};return draw('Money is written in whole number or two decimal places ($1.00 penalty, no try used). Penalties so far: '+fmt(pen)+'. Please rewrite the flagged line.')}tries++;flags={a:!a.val,b:!b.val};const fb=false,cb=!a.val||!b.val;logShop(cart.map(k=>fmt(price(k))).join(' + '),$('ra').value,c,a.val);logShop(fmt(wallet)+' − '+fmt(c),$('rb').value,rem,b.val);if(cb)pen+=100;
         if(!flags.a&&!flags.b)return buy(tries===1);
         if(tries>=2)return buy(false);
         draw(`Line ${flags.a&&flags.b?'A and B are':flags.a?'A (Total Cart Cost) is':'B (Remaining Wallet) is'} not right. ${fb?'Money is written in whole number or two decimal places ($1.00). ':''}${cb?'The calculation is off ($1.00, and another $1.00 if the retry is also wrong). ':''}Penalties so far: ${fmt(pen)}, taken afterwards if your bank can cover it. Try once more.`);
@@ -411,7 +413,7 @@ function endStats(){
 renderInv();
 const score=()=>Math.floor(dist/2)+coins*10;
 function start(){
-  closeModal();clearAll();resetWorld();state='play';speed=14;dist=0;coins=0;lane=1;px=0;py=0;vy=0;slideT=0;want=false;spawnD=10;nextJ=260;magT=0;shield=false;fall=false;reason='';satchel=[];idol=0;invT=0;compassT=0;nextCP=200;runC=0;runW=0;rewardGiven=false;qlog=[];showReview.on=false;if(inv.potion>0){inv.potion--;invT=2;dist=best>0?Math.round(best/2):300;nextCP=dist+200;nextJ=dist+260;toast('🧪 Head Start! Beginning at '+score()+' points')}saveInv();renderSat();$('inv').style.display='flex';applyMusic();
+  closeModal();clearAll();resetWorld();state='play';speed=14;dist=0;coins=0;lane=1;px=0;py=0;vy=0;slideT=0;want=false;spawnD=10;nextJ=260;magT=0;shield=false;fall=false;reason='';satchel=[];idol=0;invT=0;compassT=0;nextCP=200;runC=pend.c;runW=pend.w;qlog=pend.log;pend={c:0,w:0,log:[]};rewardGiven=false;showReview.on=false;if(inv.potion>0){inv.potion--;invT=2;dist=best>0?Math.round(best/2):300;nextCP=dist+200;nextJ=dist+260;toast('🧪 Head Start! Beginning at '+score()+' points')}saveInv();renderSat();$('inv').style.display='flex';applyMusic();
   player.rotation.set(0,0,0);player.scale.set(1,1,1);
   $('ov').classList.add('hide');$('ov2').classList.add('hide');ac();
 }
