@@ -30,6 +30,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #mm .mg{color:var(--gold)}
 .amt{display:flex;align-items:center;justify-content:center;gap:2px;font-size:26px}
 .amt b{color:var(--gold)}
+#toast{position:fixed;left:0;right:0;top:26%;text-align:center;font:bold clamp(20px,5.5vw,32px) Georgia,serif;color:var(--gold);text-shadow:0 3px 8px #000;display:none;pointer-events:none;z-index:3}
+.cols{display:flex;gap:28px;justify-content:center;margin:8px 0}
+.cols div{min-width:100px;text-align:center}
+.cols span{font-size:30px;color:var(--gold)}
 #sat{position:fixed;left:16px;top:calc(env(safe-area-inset-top,0px) + 100px);font-size:15px;text-shadow:0 2px 6px #000;pointer-events:none}
 #inv{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);display:none;justify-content:center;gap:6px;flex-wrap:wrap;padding:0 64px 0 8px}
 #inv button{margin:0;padding:8px 10px;font-size:14px;border-radius:8px;box-shadow:none}
@@ -58,9 +62,11 @@ button:active{transform:translateY(3px);box-shadow:0 1px 0 #8a5d0e}
 <h1>Game Over</h1>
 <p>Score <b id="fs" style="color:var(--gold)">0</b> · Best <b id="fb" style="color:var(--gold)">0</b></p>
 <p id="nb" style="color:var(--gold)"></p>
+<div id="qs"></div>
 <button id="re">Restart</button><button id="sh2" class="alt">Outpost Shop</button>
 </div>
 <div id="cd"></div>
+<div id="toast"></div>
 <audio id="bgm" src="arcade-game-music.mp3" loop preload="auto"></audio>
 <button id="gear" aria-label="Settings">⚙️</button>
 <div id="st" class="ov hide"></div>
@@ -235,6 +241,7 @@ const parseC=s=>{s=String(s).trim().replace(/^\$/,'');if(/^\d+$/.test(s))return 
 let wallet=Math.max(0,LS('tdash_wallet',3000));
 const inv=Object.assign({rope:0,mag:0,shield:0,potion:0,compass:0,bonus:0},LS('tdash_inv',{}));
 let satchel=[],idol=0,invT=0,compassT=0,nextCP=200,tr=[];
+let runC=0,runW=0,rewardGiven=false,qsHtml='';
 const saveW=()=>{wallet=Math.max(0,wallet);SV('tdash_wallet',wallet)};
 const saveInv=()=>{SV('tdash_inv',inv);renderInv()};
 function renderSat(){$('sat').textContent=satchel.length?'🎒 '+satchel.map(fmt).join('  '):''}
@@ -283,7 +290,7 @@ function twoTry(title,body,msg,correct,done){
   const go=(m,second)=>ask(title,body,m,s=>{
     const j=judge(s,correct);
     if(!j.fmt){const n=fp?0:100;fp=true;pen+=n;go('Money is written in whole number or two decimal places ('+(n?'$1.00 penalty':'format penalty already applied')+', no try used). Penalties so far: '+fmt(pen)+'. Please rewrite your answer.',second);return}
-    if(j.val){done({first:!second,pen,ok:true});return}
+    if(j.val){runC++;done({first:!second,pen,ok:true});return}runW++;
     pen+=100;
     if(second){done({first:false,pen,ok:false});return}
     go('That calculation is not right ($1.00 penalty, and another $1.00 if the retry is also wrong). Penalties so far: '+fmt(pen)+', taken afterwards. Same question, try again.',true);
@@ -321,7 +328,7 @@ function checkpoint(){
   satchel.length>=2?scaleFlow(doIdol):doIdol();
 }
 // outpost shop
-const SHOP=[['rope','Sturdy Rope',1250,'Saves one missed or wrong turn (auto)'],['mag','Treasure Magnet',1875,'12s coin pull (tap or key 1)'],['shield','Stone Shield',2440,'Blocks one hit (tap or key 3)'],['potion','Head Start Potion',3185,'Next run: 6s dash + head start (auto)'],['compass','Slow-Down Hourglass',5990,'Drops your speed back to the starting speed, then it ramps up as normal (tap or key 4)']];
+const SHOP=[['rope','Sturdy Rope',1250,'Saves one missed or wrong turn (auto)'],['mag','Treasure Magnet',1875,'12s coin pull (tap or key 1)'],['shield','Stone Shield',2440,'Blocks one hit (tap or key 3)'],['potion','Head Start Potion',3185,'Next run: start at ¼ of your high score (auto)'],['compass','Slow-Down Hourglass',5990,'Drops your speed back to the starting speed, then it ramps up as normal (tap or key 4)']];
 const ICON={rope:'🪢',mag:'🧲',shield:'🛡️',potion:'🧪',compass:'⏳'},nm=k=>ICON[k]+' '+SHOP.find(s=>s[0]===k)[1],price=k=>SHOP.find(s=>s[0]===k)[2];
 function openShop(){
   const prev=state;state='shop';let cart=[],tries=0,pen=0,psig='',fp=false,cp=false,vals={a:'',b:''},flags={};
@@ -369,10 +376,20 @@ function openSettings(){
   st.classList.remove('hide');
 }
 $('gear').onclick=openSettings;
+function toast(m){const e=$('toast');e.textContent=m;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>{e.style.display='none'},3000)}
+// end-of-run summary and one random reward item
+function endStats(){
+  if(rewardGiven)return qsHtml;rewardGiven=true;
+  const n=runC+runW,pct=n?Math.round(runC/n*100):0,R=Math.random();let it,lab;
+  if(R<0.35){it='rope';lab='🪢 Sturdy Rope'}else if(R<0.65){it='mag';lab='🧲 Treasure Magnet'}else if(R<0.95){it='shield';lab='🛡️ Stone Shield'}else{it='potion';lab='🧪 Head Start Potion'}
+  inv[it]++;saveInv();
+  qsHtml=`<p>🎯 Accuracy: <b>${runC}/${n}</b> (${pct}%)</p><div class='cols'><div><b>✅ Correct</b><br><span>${runC}</span></div><div><b>❌ Wrong</b><br><span>${runW}</span></div></div><p>🎁 Bonus item: <b>${lab}</b> added to your pack!</p>`;
+  return qsHtml;
+}
 renderInv();
 const score=()=>Math.floor(dist/2)+coins*10;
 function start(){
-  clearAll();resetWorld();state='play';speed=14;dist=0;coins=0;lane=1;px=0;py=0;vy=0;slideT=0;want=false;spawnD=10;nextJ=260;magT=0;shield=false;fall=false;reason='';satchel=[];idol=0;invT=0;compassT=0;nextCP=200;if(inv.potion>0){inv.potion--;invT=6;dist=300}saveInv();renderSat();$('inv').style.display='flex';applyMusic();
+  clearAll();resetWorld();state='play';speed=14;dist=0;coins=0;lane=1;px=0;py=0;vy=0;slideT=0;want=false;spawnD=10;nextJ=260;magT=0;shield=false;fall=false;reason='';satchel=[];idol=0;invT=0;compassT=0;nextCP=200;runC=0;runW=0;rewardGiven=false;if(inv.potion>0){inv.potion--;invT=2;dist=best>0?Math.round(best/2):300;nextCP=dist+200;nextJ=dist+260;toast('🧪 Head Start! Beginning at '+score()+' points')}saveInv();renderSat();$('inv').style.display='flex';applyMusic();
   player.rotation.set(0,0,0);player.scale.set(1,1,1);
   $('ov').classList.add('hide');$('ov2').classList.add('hide');ac();
 }
@@ -381,7 +398,7 @@ function over(){
   const s=score();let nb=s>best;
   if(nb){best=s;try{localStorage.setItem('tdash_best',best)}catch(e){}}
   $('fs').textContent=s;$('fb').textContent=best;$('bs').textContent=best;
-  $('nb').textContent=(reason?reason+' ':'')+(nb?'New high score!':'');reason='';
+  $('nb').textContent=(reason?reason+' ':'')+(nb?'New high score!':'');reason='';$('qs').innerHTML=endStats();
   setTimeout(()=>{if(state==='over')$('ov2').classList.remove('hide')},600);
 }
 $('go').onclick=start;$('re').onclick=start;
